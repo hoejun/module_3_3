@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>테트리스 이펙트 - 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #bgCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        .game-wrapper {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            gap: 40px;
+        }
+
+        .game-container {
+            position: relative;
+        }
+
+        #particleCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 12px;
+            box-shadow: 0 0 60px rgba(255, 255, 255, 0.3);
+        }
+
+        #gameCanvas {
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .info-panel {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(20px);
+            padding: 32px;
+            border-radius: 20px;
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.2);
+            min-width: 220px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .info-panel h2 {
+            font-size: 32px;
+            margin-bottom: 24px;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .score-item {
+            margin-bottom: 20px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s;
+        }
+
+        .score-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.05);
+        }
+
+        .score-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        .score-value {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .level-indicator {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            margin-bottom: 24px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .level-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .level-value {
+            font-size: 48px;
+            font-weight: 700;
+            margin: 8px 0;
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% {
+                text-shadow: 0 0 20px rgba(102, 126, 234, 0.8),
+                             0 0 40px rgba(102, 126, 234, 0.5);
+            }
+            50% {
+                text-shadow: 0 0 30px rgba(118, 75, 162, 1),
+                             0 0 60px rgba(118, 75, 162, 0.7);
+            }
+        }
+
+        .level-theme {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.8);
+            font-style: italic;
+        }
+
+        .next-piece {
+            margin-top: 24px;
+        }
+
+        .next-piece h3 {
+            font-size: 14px;
+            margin-bottom: 16px;
+            color: rgba(255, 255, 255, 0.7);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #nextCanvas {
+            display: block;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            margin: 0 auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .controls {
+            margin-top: 24px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            font-size: 12px;
+            line-height: 2;
+            color: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .controls div {
+            margin-bottom: 6px;
+        }
+
+        .controls strong {
+            display: inline-block;
+            width: 70px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            margin-top: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn.restart {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 4px 20px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn.restart:hover {
+            box-shadow: 0 8px 30px rgba(245, 87, 108, 0.6);
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .game-over.show {
+            display: flex;
+        }
+
+        .game-over-content {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 60px;
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-over-content h2 {
+            font-size: 48px;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        .game-over-content p {
+            font-size: 20px;
+            margin-bottom: 24px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .game-over-content .final-score {
+            font-size: 64px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 40px;
+        }
+
+        .combo-text {
+            position: fixed;
+            font-size: 48px;
+            font-weight: 700;
+            color: #fff;
+            pointer-events: none;
+            z-index: 100;
+            animation: comboFloat 1s ease-out forwards;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
+        }
+
+        @keyframes comboFloat {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px) scale(1.5);
+            }
+        }
+
+        .level-up-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            pointer-events: none;
+        }
+
+        .level-up-overlay.show {
+            display: flex;
+            animation: levelUpFade 2s ease-out forwards;
+        }
+
+        @keyframes levelUpFade {
+            0%, 30% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .level-up-text {
+            font-size: 72px;
+            font-weight: 700;
+            text-align: center;
+            animation: levelUpScale 2s ease-out;
+        }
+
+        @keyframes levelUpScale {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <div class="game-wrapper">
+        <div class="game-container">
+            <canvas id="gameCanvas" width="300" height="600"></canvas>
+            <canvas id="particleCanvas" width="300" height="600"></canvas>
+        </div>
+
+        <div class="info-panel">
+            <h2>✨ TETRIS</h2>
+
+            <div class="level-indicator">
+                <div class="level-label">Level</div>
+                <div class="level-value" id="level">1</div>
+                <div class="level-theme" id="levelTheme">Ocean Depths</div>
+            </div>
+
+            <div class="score-item">
+                <div class="score-label">Score</div>
+                <div class="score-value" id="score">0</div>
+            </div>
+
+            <div class="score-item">
+                <div class="score-label">Lines</div>
+                <div class="score-value" id="lines">0</div>
+            </div>
+
+            <div class="next-piece">
+                <h3>Next Block</h3>
+                <canvas id="nextCanvas" width="120" height="120"></canvas>
+            </div>
+
+            <div class="controls">
+                <div><strong>←/→</strong> Move</div>
+                <div><strong>↑</strong> Rotate</div>
+                <div><strong>↓</strong> Soft Drop</div>
+                <div><strong>Space</strong> Hard Drop</div>
+                <div><strong>P</strong> Pause</div>
+            </div>
+
+            <button class="btn" id="startBtn">Start Game</button>
+            <button class="btn restart" id="restartBtn" style="display:none;">Restart</button>
+        </div>
+    </div>
+
+    <div class="level-up-overlay" id="levelUpOverlay">
+        <div class="level-up-text" id="levelUpText"></div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <div class="game-over-content">
+            <h2>GAME OVER</h2>
+            <p>Final Score</p>
+            <div class="final-score" id="finalScore">0</div>
+            <button class="btn" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('nextCanvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        const particleCanvas = document.getElementById('particleCanvas');
+        const particleCtx = particleCanvas.getContext('2d');
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        bgCanvas.width = window.innerWidth;
+        bgCanvas.height = window.innerHeight;
+
+        const ROWS = 20;
+        const COLS = 10;
+        const BLOCK_SIZE = 30;
+
+        // 점수 기반 레벨 시스템 (1000점마다 레벨업)
+        const SCORE_PER_LEVEL = 1000;
+
+        // 레벨별 테마
+        const LEVEL_THEMES = [
+            { name: 'Ocean Depths', colors: ['#1e3c72', '#2a5298', '#667eea'], accent: '#00d4ff', bg: '#0a1628' },
+            { name: 'Sunset Dreams', colors: ['#f093fb', '#f5576c', '#fa709a'], accent: '#ff6ec4', bg: '#2d1b3d' },
+            { name: 'Forest Whisper', colors: ['#11998e', '#38ef7d', '#00d2ff'], accent: '#00ff88', bg: '#1a2f23' },
+            { name: 'Purple Haze', colors: ['#667eea', '#764ba2', '#a044ff'], accent: '#da22ff', bg: '#1e1335' },
+            { name: 'Fire Storm', colors: ['#f12711', '#f5af19', '#ff6b6b'], accent: '#ff4500', bg: '#2d1414' },
+            { name: 'Ice Crystal', colors: ['#00d2ff', '#3a7bd5', '#667eea'], accent: '#00ffff', bg: '#141d2d' },
+            { name: 'Pink Paradise', colors: ['#ff6ec4', '#7873f5', '#da22ff'], accent: '#ff1493', bg: '#2d1428' },
+            { name: 'Golden Hour', colors: ['#ffd89b', '#19547b', '#f5af19'], accent: '#ffa500', bg: '#2d2314' },
+            { name: 'Cosmic Void', colors: ['#834d9b', '#d04ed6', '#667eea'], accent: '#9d00ff', bg: '#0f0a1e' },
+            { name: 'Aurora', colors: ['#a8edea', '#fed6e3', '#667eea'], accent: '#00ffcc', bg: '#141e2d' }
+        ];
+
+        const TETROMINOS = {
+            'I': { shape: [[1, 1, 1, 1]], color: '#00f0f0' },
+            'O': { shape: [[1, 1], [1, 1]], color: '#f0f000' },
+            'T': { shape: [[0, 1, 0], [1, 1, 1]], color: '#a000f0' },
+            'S': { shape: [[0, 1, 1], [1, 1, 0]], color: '#00f000' },
+            'Z': { shape: [[1, 1, 0], [0, 1, 1]], color: '#f00000' },
+            'J': { shape: [[1, 0, 0], [1, 1, 1]], color: '#0000f0' },
+            'L': { shape: [[0, 0, 1], [1, 1, 1]], color: '#f0a000' }
+        };
+
+        const TETROMINO_KEYS = Object.keys(TETROMINOS);
+
+        let board = [];
+        let currentPiece = null;
+        let nextPiece = null;
+        let currentX = 0;
+        let currentY = 0;
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let gameRunning = false;
+        let isPaused = false;
+        let gameLoop = null;
+        let dropCounter = 0;
+        let lastTime = 0;
+        let particles = [];
+        let bgParticles = [];
+        let currentTheme = LEVEL_THEMES[0];
+        let tunnelOffset = 0;
+        let waveOffset = 0;
+
+        // 3D 파티클 클래스
+        class Particle3D {
+            constructor(x, y, color, size = 3) {
+                this.x = x;
+                this.y = y;
+                this.z = Math.random() * 200;
+                this.vx = (Math.random() - 0.5) * 8;
+                this.vy = (Math.random() - 0.5) * 8 - 2;
+                this.vz = Math.random() * 3 + 1;
+                this.color = color;
+                this.size = size;
+                this.life = 1;
+                this.decay = Math.random() * 0.02 + 0.01;
+                this.gravity = 0.15;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.z -= this.vz;
+                this.vy += this.gravity;
+                this.life -= this.decay;
+                this.size *= 0.97;
+            }
+
+            draw(ctx) {
+                const scale = 200 / (200 + this.z);
+                const x = this.x * scale;
+                const y = this.y * scale;
+                const size = this.size * scale;
+
+                ctx.save();
+                ctx.globalAlpha = this.life * scale;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10 * scale; // 20에서 10으로 줄임
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            isDead() {
+                return this.life <= 0 || this.z < -100;
+            }
+        }
+
+        // 3D 배경 파티클
+        class BgParticle3D {
+            constructor() {
+                this.x = (Math.random() - 0.5) * bgCanvas.width * 2;
+                this.y = (Math.random() - 0.5) * bgCanvas.height * 2;
+                this.z = Math.random() * 2000;
+                this.size = Math.random() * 4 + 1;
+                this.color = currentTheme.colors[Math.floor(Math.random() * currentTheme.colors.length)];
+                this.alpha = Math.random() * 0.8 + 0.2;
+                this.speed = Math.random() * 2 + 1;
+            }
+
+            update() {
+                this.z -= this.speed;
+
+                if (this.z < 1) {
+                    this.z = 2000;
+                    this.x = (Math.random() - 0.5) * bgCanvas.width * 2;
+                    this.y = (Math.random() - 0.5) * bgCanvas.height * 2;
+                }
+            }
+
+            draw() {
+                const scale = 1000 / this.z;
+                const x = this.x * scale + bgCanvas.width / 2;
+                const y = this.y * scale + bgCanvas.height / 2;
+                const size = this.size * scale;
+
+                if (x < 0 || x > bgCanvas.width || y < 0 || y > bgCanvas.height) return;
+
+                bgCtx.save();
+                bgCtx.globalAlpha = this.alpha * scale;
+                bgCtx.fillStyle = this.color;
+                bgCtx.shadowBlur = 10 * scale; // 20에서 10으로 줄임
+                bgCtx.shadowColor = this.color;
+                bgCtx.beginPath();
+                bgCtx.arc(x, y, size, 0, Math.PI * 2);
+                bgCtx.fill();
+                bgCtx.restore();
+            }
+        }
+
+        // 3D 터널 그리드
+        function drawTunnel() {
+            bgCtx.save();
+            bgCtx.strokeStyle = currentTheme.accent;
+            bgCtx.lineWidth = 2;
+
+            const centerX = bgCanvas.width / 2;
+            const centerY = bgCanvas.height / 2;
+            const rings = 20;
+            const segments = 16;
+
+            for (let i = 0; i < rings; i++) {
+                const z = i * 100 + tunnelOffset;
+                const scale = 1000 / (z + 100);
+                const radius = 300 * scale;
+
+                bgCtx.globalAlpha = 0.3 * scale;
+                bgCtx.shadowBlur = 15 * scale; // 30에서 15로 줄임
+                bgCtx.shadowColor = currentTheme.accent;
+
+                // 원형 링
+                bgCtx.beginPath();
+                bgCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                bgCtx.stroke();
+
+                // 방사형 라인
+                for (let j = 0; j < segments; j++) {
+                    const angle = (Math.PI * 2 * j) / segments + tunnelOffset * 0.001;
+                    const x1 = centerX + Math.cos(angle) * radius * 0.5;
+                    const y1 = centerY + Math.sin(angle) * radius * 0.5;
+                    const x2 = centerX + Math.cos(angle) * radius;
+                    const y2 = centerY + Math.sin(angle) * radius;
+
+                    bgCtx.beginPath();
+                    bgCtx.moveTo(x1, y1);
+                    bgCtx.lineTo(x2, y2);
+                    bgCtx.stroke();
+                }
+            }
+
+            bgCtx.restore();
+        }
+
+        // 웨이브 효과
+        function drawWaves() {
+            bgCtx.save();
+            const waves = 5;
+
+            for (let w = 0; w < waves; w++) {
+                bgCtx.strokeStyle = currentTheme.colors[w % currentTheme.colors.length];
+                bgCtx.lineWidth = 3;
+                bgCtx.globalAlpha = 0.3;
+                bgCtx.shadowBlur = 10; // 20에서 10으로 줄임
+                bgCtx.shadowColor = currentTheme.colors[w % currentTheme.colors.length];
+
+                bgCtx.beginPath();
+                for (let x = 0; x < bgCanvas.width; x += 5) {
+                    const y = bgCanvas.height / 2 +
+                             Math.sin((x + waveOffset + w * 100) * 0.01) * 100 * (w + 1) * 0.3 +
+                             Math.sin((x + waveOffset * 2 + w * 50) * 0.005) * 50;
+
+                    if (x === 0) {
+                        bgCtx.moveTo(x, y);
+                    } else {
+                        bgCtx.lineTo(x, y);
+                    }
+                }
+                bgCtx.stroke();
+            }
+
+            bgCtx.restore();
+        }
+
+        function initBackground() {
+            bgParticles = [];
+            for (let i = 0; i < 100; i++) { // 200에서 100으로 줄임
+                bgParticles.push(new BgParticle3D());
+            }
+        }
+
+        function animateBackground() {
+            // 순수 검정 배경
+            bgCtx.fillStyle = '#000000';
+            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+            // 3D 터널
+            tunnelOffset += 2;
+            if (tunnelOffset > 100) tunnelOffset = 0;
+            drawTunnel();
+
+            // 웨이브
+            waveOffset += 3;
+            drawWaves();
+
+            // 3D 파티클
+            bgParticles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            requestAnimationFrame(animateBackground);
+        }
+
+        function initGame() {
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            score = 0;
+            lines = 0;
+            level = 1;
+            dropCounter = 0;
+            lastTime = 0;
+            particles = [];
+            currentTheme = LEVEL_THEMES[0];
+            updateScore();
+            updateTheme();
+            nextPiece = getRandomPiece();
+            spawnPiece();
+            initBackground();
+        }
+
+        function getRandomPiece() {
+            const key = TETROMINO_KEYS[Math.floor(Math.random() * TETROMINO_KEYS.length)];
+            return {
+                shape: TETROMINOS[key].shape,
+                color: TETROMINOS[key].color
+            };
+        }
+
+        function spawnPiece() {
+            currentPiece = nextPiece;
+            nextPiece = getRandomPiece();
+            currentX = Math.floor(COLS / 2) - Math.floor(currentPiece.shape[0].length / 2);
+            currentY = 0;
+
+            if (collision(currentX, currentY, currentPiece.shape)) {
+                gameOver();
+            }
+
+            drawNextPiece();
+        }
+
+        function collision(x, y, shape) {
+            for (let row = 0; row < shape.length; row++) {
+                for (let col = 0; col < shape[row].length; col++) {
+                    if (shape[row][col]) {
+                        const newX = x + col;
+                        const newY = y + row;
+
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) {
+                            return true;
+                        }
+
+                        if (newY >= 0 && board[newY][newX]) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function rotate(shape) {
+            const rotated = [];
+            for (let col = 0; col < shape[0].length; col++) {
+                const newRow = [];
+                for (let row = shape.length - 1; row >= 0; row--) {
+                    newRow.push(shape[row][col]);
+                }
+                rotated.push(newRow);
+            }
+            return rotated;
+        }
+
+        function mergePiece() {
+            currentPiece.shape.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value) {
+                        board[currentY + y][currentX + x] = currentPiece.color;
+                        createParticles(currentX + x, currentY + y, currentPiece.color, 2); // 5에서 2로 줄임
+                    }
+                });
+            });
+        }
+
+        function clearLines() {
+            const linesToClear = [];
+
+            for (let row = ROWS - 1; row >= 0; row--) {
+                if (board[row].every(cell => cell !== 0)) {
+                    linesToClear.push(row);
+                }
+            }
+
+            if (linesToClear.length > 0) {
+                animateLineClear(linesToClear, () => {
+                    linesToClear.sort((a, b) => a - b);
+                    linesToClear.forEach(row => {
+                        board.splice(row, 1);
+                        board.unshift(Array(COLS).fill(0));
+                    });
+
+                    lines += linesToClear.length;
+                    const oldScore = score;
+                    score += getLineScore(linesToClear.length);
+
+                    // 점수 기반 레벨 계산
+                    const newLevel = Math.floor(score / SCORE_PER_LEVEL) + 1;
+
+                    if (newLevel > level) {
+                        level = newLevel;
+                        updateTheme();
+                        showLevelUp();
+                    }
+
+                    updateScore();
+                    draw();
+
+                    if (linesToClear.length > 1) {
+                        showComboText(linesToClear.length);
+                    }
+                });
+            }
+        }
+
+        function showLevelUp() {
+            const overlay = document.getElementById('levelUpOverlay');
+            const text = document.getElementById('levelUpText');
+
+            text.innerHTML = `LEVEL ${level}<br><span style="font-size: 36px;">${currentTheme.name}</span>`;
+            text.style.background = `linear-gradient(135deg, ${currentTheme.colors[0]}, ${currentTheme.colors[1]})`;
+            text.style.webkitBackgroundClip = 'text';
+            text.style.webkitTextFillColor = 'transparent';
+            text.style.backgroundClip = 'text';
+
+            overlay.classList.add('show');
+
+            setTimeout(() => {
+                overlay.classList.remove('show');
+            }, 2000);
+        }
+
+        function animateLineClear(rows, callback) {
+            let frame = 0;
+            const maxFrames = 15; // 30에서 15로 줄여서 성능 개선
+
+            const animate = () => {
+                frame++;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawBoard();
+
+                rows.forEach(row => {
+                    if (frame % 3 === 0) { // 매 프레임에서 3프레임마다로 변경
+                        for (let col = 0; col < COLS; col++) {
+                            createParticles(col, row, board[row][col], 1); // 3에서 1로 줄임
+                        }
+                    }
+
+                    const alpha = 1 - (frame / maxFrames);
+                    const hue = (frame * 20) % 360; // 색상 변화 속도 증가
+
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+
+                    const gradient = ctx.createLinearGradient(0, row * BLOCK_SIZE, canvas.width, row * BLOCK_SIZE);
+                    gradient.addColorStop(0, `hsla(${hue}, 100%, 50%, 1)`);
+                    gradient.addColorStop(0.5, `hsla(${hue + 60}, 100%, 50%, 1)`);
+                    gradient.addColorStop(1, `hsla(${hue + 120}, 100%, 50%, 1)`);
+
+                    ctx.fillStyle = gradient;
+                    ctx.shadowBlur = 20; // 40에서 20으로 줄여서 성능 개선
+                    ctx.shadowColor = `hsla(${hue}, 100%, 50%, 1)`;
+                    ctx.fillRect(0, row * BLOCK_SIZE, canvas.width, BLOCK_SIZE);
+                    ctx.restore();
+                });
+
+                updateParticles();
+
+                if (frame < maxFrames) {
+                    requestAnimationFrame(animate);
+                } else {
+                    callback();
+                }
+            };
+
+            animate();
+        }
+
+        function createParticles(gridX, gridY, color, count) {
+            const x = gridX * BLOCK_SIZE + BLOCK_SIZE / 2;
+            const y = gridY * BLOCK_SIZE + BLOCK_SIZE / 2;
+
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle3D(x, y, color));
+            }
+        }
+
+        function updateParticles() {
+            particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+
+            particles = particles.filter(p => !p.isDead());
+            particles.forEach(p => {
+                p.update();
+                p.draw(particleCtx);
+            });
+        }
+
+        function showComboText(lineCount) {
+            const comboTexts = ['', '', 'DOUBLE!', 'TRIPLE!', 'TETRIS!'];
+            const text = comboTexts[lineCount] || 'AMAZING!';
+
+            const div = document.createElement('div');
+            div.className = 'combo-text';
+            div.textContent = text;
+            div.style.left = '50%';
+            div.style.top = '50%';
+            div.style.transform = 'translate(-50%, -50%)';
+            div.style.background = `linear-gradient(135deg, ${currentTheme.colors[0]}, ${currentTheme.colors[1]})`;
+            div.style.webkitBackgroundClip = 'text';
+            div.style.webkitTextFillColor = 'transparent';
+            div.style.backgroundClip = 'text';
+            document.body.appendChild(div);
+
+            setTimeout(() => {
+                div.remove();
+            }, 1000);
+        }
+
+        function getLineScore(numLines) {
+            const scores = [0, 100, 300, 500, 800];
+            return scores[numLines] * level;
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+            document.getElementById('lines').textContent = lines;
+        }
+
+        function updateTheme() {
+            const themeIndex = (level - 1) % LEVEL_THEMES.length;
+            currentTheme = LEVEL_THEMES[themeIndex];
+            document.getElementById('levelTheme').textContent = currentTheme.name;
+
+            // 배경 파티클 재생성
+            initBackground();
+        }
+
+        function drawBoard() {
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    if (board[row][col]) {
+                        drawBlock(col, row, board[row][col]);
+                    } else {
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+                        ctx.strokeRect(col * BLOCK_SIZE, row * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                    }
+                }
+            }
+        }
+
+        function drawBlock(x, y, color) {
+            const px = x * BLOCK_SIZE;
+            const py = y * BLOCK_SIZE;
+
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = color;
+            ctx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+
+            const gradient = ctx.createLinearGradient(px, py, px, py + BLOCK_SIZE);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, 10);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+
+            ctx.shadowBlur = 0;
+        }
+
+        function drawPiece() {
+            currentPiece.shape.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value) {
+                        drawBlock(currentX + x, currentY + y, currentPiece.color);
+                    }
+                });
+            });
+        }
+
+        function drawNextPiece() {
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+            const offsetX = (nextCanvas.width - nextPiece.shape[0].length * BLOCK_SIZE) / 2;
+            const offsetY = (nextCanvas.height - nextPiece.shape.length * BLOCK_SIZE) / 2;
+
+            nextPiece.shape.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value) {
+                        const px = offsetX + x * BLOCK_SIZE;
+                        const py = offsetY + y * BLOCK_SIZE;
+
+                        nextCtx.fillStyle = nextPiece.color;
+                        nextCtx.shadowBlur = 15;
+                        nextCtx.shadowColor = nextPiece.color;
+                        nextCtx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+                        nextCtx.shadowBlur = 0;
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBoard();
+            drawPiece();
+            updateParticles();
+        }
+
+        function moveDown() {
+            if (!collision(currentX, currentY + 1, currentPiece.shape)) {
+                currentY++;
+            } else {
+                mergePiece();
+                clearLines();
+                spawnPiece();
+            }
+        }
+
+        function moveLeft() {
+            if (!collision(currentX - 1, currentY, currentPiece.shape)) {
+                currentX--;
+            }
+        }
+
+        function moveRight() {
+            if (!collision(currentX + 1, currentY, currentPiece.shape)) {
+                currentX++;
+            }
+        }
+
+        function rotatePiece() {
+            const rotated = rotate(currentPiece.shape);
+            if (!collision(currentX, currentY, rotated)) {
+                currentPiece.shape = rotated;
+            }
+        }
+
+        function hardDrop() {
+            while (!collision(currentX, currentY + 1, currentPiece.shape)) {
+                currentY++;
+                score += 2;
+            }
+            updateScore();
+            mergePiece();
+            clearLines();
+            spawnPiece();
+        }
+
+        function update(time = 0) {
+            if (!gameRunning || isPaused) return;
+
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            dropCounter += deltaTime;
+
+            const dropInterval = Math.max(100, 1000 - (level - 1) * 50);
+
+            if (dropCounter > dropInterval) {
+                moveDown();
+                dropCounter = 0;
+            }
+
+            draw();
+            gameLoop = requestAnimationFrame(update);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            cancelAnimationFrame(gameLoop);
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').classList.add('show');
+        }
+
+        function startGame() {
+            if (gameRunning) return;
+
+            initGame();
+            gameRunning = true;
+            isPaused = false;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('restartBtn').style.display = 'block';
+            lastTime = performance.now();
+            gameLoop = requestAnimationFrame(update);
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').classList.remove('show');
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('restartBtn').style.display = 'block';
+            startGame();
+        }
+
+        function togglePause() {
+            if (!gameRunning) return;
+            isPaused = !isPaused;
+            if (!isPaused) {
+                lastTime = performance.now();
+                gameLoop = requestAnimationFrame(update);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+
+            if (e.key === 'p' || e.key === 'P') {
+                togglePause();
+                return;
+            }
+
+            if (isPaused) return;
+
+            switch(e.key) {
+                case 'ArrowLeft':
+                    moveLeft();
+                    break;
+                case 'ArrowRight':
+                    moveRight();
+                    break;
+                case 'ArrowDown':
+                    moveDown();
+                    score += 1;
+                    updateScore();
+                    break;
+                case 'ArrowUp':
+                    rotatePiece();
+                    break;
+                case ' ':
+                    e.preventDefault();
+                    hardDrop();
+                    break;
+            }
+            draw();
+        });
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+        window.addEventListener('resize', () => {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        });
+
+        draw();
+        animateBackground();
+    </script>
+
+</body>
+</html>

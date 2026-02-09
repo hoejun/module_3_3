@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주식 분석 시스템</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: #fff;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .search-box {
+            background: #fff;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            margin-bottom: 32px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #2a5298;
+        }
+
+        .input-group button {
+            padding: 16px 32px;
+            background: #2a5298;
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .input-group button:hover {
+            background: #1e3c72;
+        }
+
+        .result-container {
+            display: none;
+        }
+
+        .result-container.show {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .company-header {
+            background: #fff;
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .company-info h2 {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .company-info .ticker {
+            font-size: 14px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .current-price {
+            text-align: right;
+        }
+
+        .current-price .price {
+            font-size: 32px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .current-price .change {
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        .change.positive {
+            color: #e74c3c;
+        }
+
+        .change.negative {
+            color: #3498db;
+        }
+
+        .recommendation-card {
+            background: #fff;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .recommendation-badge {
+            display: inline-block;
+            padding: 16px 48px;
+            border-radius: 50px;
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .recommendation-badge.buy {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .recommendation-badge.hold {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .recommendation-badge.sell {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .confidence {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 24px;
+        }
+
+        .reason {
+            text-align: left;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-left: 4px solid #2a5298;
+        }
+
+        .reason h3 {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 12px;
+        }
+
+        .reason ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .reason li {
+            padding: 8px 0;
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .reason li:before {
+            content: "✓ ";
+            color: #2a5298;
+            font-weight: 700;
+            margin-right: 8px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .metric-card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .metric-card .label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .metric-card .value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .metric-card .status {
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .status.good {
+            color: #27ae60;
+        }
+
+        .status.normal {
+            color: #f39c12;
+        }
+
+        .status.bad {
+            color: #e74c3c;
+        }
+
+        .chart-section {
+            background: #fff;
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+        }
+
+        .chart-section h3 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .simple-chart {
+            display: flex;
+            align-items: flex-end;
+            height: 200px;
+            gap: 8px;
+            padding: 20px 0;
+        }
+
+        .chart-bar {
+            flex: 1;
+            background: linear-gradient(to top, #2a5298, #667eea);
+            border-radius: 4px 4px 0 0;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .chart-bar:hover {
+            opacity: 0.8;
+        }
+
+        .chart-bar .tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .chart-bar:hover .tooltip {
+            opacity: 1;
+        }
+
+        .error-msg {
+            background: #fff;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            color: #e74c3c;
+            display: none;
+        }
+
+        .error-msg.show {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        .error-msg h3 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .error-msg p {
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>주식 분석 시스템</h1>
+            <p>기업명을 입력하면 AI가 매수 추천 여부를 분석합니다</p>
+        </header>
+
+        <div class="search-box">
+            <div class="input-group">
+                <input type="text" id="companyInput" placeholder="기업명을 입력하세요 (예: 삼성전자, 현대차, SK하이닉스, 네이버, 카카오 등)">
+                <button onclick="analyzeStock()">분석하기</button>
+            </div>
+        </div>
+
+        <div class="error-msg" id="errorMsg">
+            <h3>기업 정보를 찾을 수 없습니다</h3>
+            <p>다른 기업명을 입력해주세요</p>
+        </div>
+
+        <div class="result-container" id="resultContainer">
+            <div class="company-header">
+                <div class="company-info">
+                    <h2 id="companyName"></h2>
+                    <div class="ticker" id="ticker"></div>
+                </div>
+                <div class="current-price">
+                    <div class="price" id="currentPrice"></div>
+                    <div class="change" id="priceChange"></div>
+                </div>
+            </div>
+
+            <div class="recommendation-card">
+                <div class="recommendation-badge" id="recommendationBadge"></div>
+                <div class="confidence" id="confidence"></div>
+                <div class="reason">
+                    <h3>분석 근거</h3>
+                    <ul id="reasonList"></ul>
+                </div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="label">PER (배)</div>
+                    <div class="value" id="per"></div>
+                    <div class="status" id="perStatus"></div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">PBR (배)</div>
+                    <div class="value" id="pbr"></div>
+                    <div class="status" id="pbrStatus"></div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">ROE (%)</div>
+                    <div class="value" id="roe"></div>
+                    <div class="status" id="roeStatus"></div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">부채비율 (%)</div>
+                    <div class="value" id="debt"></div>
+                    <div class="status" id="debtStatus"></div>
+                </div>
+            </div>
+
+            <div class="chart-section">
+                <h3>최근 6개월 주가 추이</h3>
+                <div class="simple-chart" id="priceChart"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API 서버 주소
+        const API_BASE_URL = 'http://localhost:3000';
+
+        // 주식 분석 함수 (API 호출)
+        async function analyzeStock() {
+            const input = document.getElementById('companyInput').value.trim();
+            const resultContainer = document.getElementById('resultContainer');
+            const errorMsg = document.getElementById('errorMsg');
+
+            // 초기화
+            resultContainer.classList.remove('show');
+            errorMsg.classList.remove('show');
+
+            if (!input) {
+                return;
+            }
+
+            try {
+                // 로딩 표시 (선택사항)
+                const searchBtn = document.querySelector('.input-group button');
+                const originalText = searchBtn.textContent;
+                searchBtn.textContent = '분석 중...';
+                searchBtn.disabled = true;
+
+                // API 호출
+                const response = await fetch(`${API_BASE_URL}/api/stock/${encodeURIComponent(input)}`);
+                const result = await response.json();
+
+                // 버튼 복구
+                searchBtn.textContent = originalText;
+                searchBtn.disabled = false;
+
+                if (result.success) {
+                    // 결과 표시
+                    displayResults(result.data.companyName, result.data);
+                    resultContainer.classList.add('show');
+                } else {
+                    errorMsg.classList.add('show');
+                }
+
+            } catch (error) {
+                console.error('API 호출 오류:', error);
+                errorMsg.querySelector('h3').textContent = '서버 연결 오류';
+                errorMsg.querySelector('p').textContent = '백엔드 서버가 실행 중인지 확인해주세요 (npm start)';
+                errorMsg.classList.add('show');
+
+                // 버튼 복구
+                const searchBtn = document.querySelector('.input-group button');
+                searchBtn.textContent = '분석하기';
+                searchBtn.disabled = false;
+            }
+        }
+
+        function displayResults(companyName, data) {
+            // 회사 정보
+            document.getElementById('companyName').textContent = companyName;
+            document.getElementById('ticker').textContent = data.ticker;
+            document.getElementById('currentPrice').textContent = data.price.toLocaleString() + '원';
+
+            const changeElement = document.getElementById('priceChange');
+            changeElement.textContent = data.change;
+            changeElement.className = 'change ' + data.changeType;
+
+            // 추천 배지
+            const badge = document.getElementById('recommendationBadge');
+            const recommendations = {
+                'buy': '매수 추천',
+                'hold': '보유 추천',
+                'sell': '매도 추천'
+            };
+            badge.textContent = recommendations[data.recommendation];
+            badge.className = 'recommendation-badge ' + data.recommendation;
+
+            // 신뢰도
+            document.getElementById('confidence').textContent = `신뢰도: ${data.confidence}%`;
+
+            // 분석 근거
+            const reasonList = document.getElementById('reasonList');
+            reasonList.innerHTML = '';
+            data.reasons.forEach(reason => {
+                const li = document.createElement('li');
+                li.textContent = reason;
+                reasonList.appendChild(li);
+            });
+
+            // 재무 지표
+            document.getElementById('per').textContent = data.per.toFixed(1);
+            document.getElementById('pbr').textContent = data.pbr.toFixed(1);
+            document.getElementById('roe').textContent = data.roe.toFixed(1);
+            document.getElementById('debt').textContent = data.debt.toFixed(0);
+
+            // 지표 상태
+            document.getElementById('perStatus').textContent = data.per < 15 ? '양호' : data.per < 25 ? '보통' : '높음';
+            document.getElementById('perStatus').className = 'status ' + (data.per < 15 ? 'good' : data.per < 25 ? 'normal' : 'bad');
+
+            document.getElementById('pbrStatus').textContent = data.pbr < 1 ? '저평가' : data.pbr < 2 ? '적정' : '고평가';
+            document.getElementById('pbrStatus').className = 'status ' + (data.pbr < 1 ? 'good' : data.pbr < 2 ? 'normal' : 'bad');
+
+            document.getElementById('roeStatus').textContent = data.roe > 10 ? '우수' : data.roe > 5 ? '보통' : '부진';
+            document.getElementById('roeStatus').className = 'status ' + (data.roe > 10 ? 'good' : data.roe > 5 ? 'normal' : 'bad');
+
+            document.getElementById('debtStatus').textContent = data.debt < 50 ? '안정' : data.debt < 100 ? '보통' : '높음';
+            document.getElementById('debtStatus').className = 'status ' + (data.debt < 50 ? 'good' : data.debt < 100 ? 'normal' : 'bad');
+
+            // 차트 그리기
+            drawChart(data.priceHistory);
+        }
+
+        function drawChart(priceHistory) {
+            const chartContainer = document.getElementById('priceChart');
+            chartContainer.innerHTML = '';
+
+            const max = Math.max(...priceHistory);
+            const min = Math.min(...priceHistory);
+            const range = max - min;
+
+            priceHistory.forEach((price, index) => {
+                const bar = document.createElement('div');
+                bar.className = 'chart-bar';
+                const height = range > 0 ? ((price - min) / range) * 100 : 50;
+                bar.style.height = Math.max(height, 10) + '%';
+
+                const tooltip = document.createElement('div');
+                tooltip.className = 'tooltip';
+                tooltip.textContent = price.toLocaleString() + '원';
+                bar.appendChild(tooltip);
+
+                chartContainer.appendChild(bar);
+            });
+        }
+
+        // Enter 키로 검색
+        document.getElementById('companyInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                analyzeStock();
+            }
+        });
+    </script>
+
+</body>
+</html>
